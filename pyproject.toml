@@ -1,0 +1,21 @@
+[project]
+name = "hookflow"
+version = "1.0.0"
+description = "Signed webhooks in, rule-based automations out."
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:starlette.*", "ignore:Using `httpx`:DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares dependencies and headers as default values on purpose.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Header"]

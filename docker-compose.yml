@@ -1,0 +1,27 @@
+# Hookflow with PostgreSQL.
+#   docker compose up --build
+#   API docs: http://localhost:8000/docs
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: hookflow
+      POSTGRES_USER: hookflow
+      POSTGRES_PASSWORD: hookflow
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hookflow -d hookflow"]
+      interval: 5s
+      retries: 10
+
+  hookflow:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HOOKFLOW_DATABASE_URL: postgresql+psycopg://hookflow:hookflow@db:5432/hookflow
+      HOOKFLOW_SECRET: ${HOOKFLOW_SECRET:-dev-secret}
+      # Any incoming-webhook URL (Slack, Teams, webhook.site). Empty = dry run, logged only.
+      HOOKFLOW_NOTIFY_URL: ${HOOKFLOW_NOTIFY_URL:-}
+    ports:
+      - "8000:8000"

@@ -1,0 +1,43 @@
+# Hookflow rules. Every rule whose "when" matches an incoming event queues its "do" actions.
+# Conditions: source, event, and dotted paths into the JSON body (payload.*).
+# Operators: eq (default), ne, gt, gte, lt, lte, in.  Placeholders: {field} from the payload.
+#
+# These rules are written for the events Request Desk publishes (github.com/radusquinho/request-desk).
+
+- name: escalation-needs-an-admin
+  when:
+    source: request-desk
+    event: SLA_ESCALATED
+  do:
+    - create_task:
+        title: "Decide escalated request #{requestId} ({type}) for {requester}"
+        assignee: admin
+    - notify:
+        url: ${HOOKFLOW_NOTIFY_URL}
+        text: "Request #{requestId} waited too long and is now with an admin."
+
+- name: big-expense-alert
+  when:
+    source: request-desk
+    event: RULE_ESCALATED
+    payload.type: EXPENSE
+  do:
+    - notify:
+        url: ${HOOKFLOW_NOTIFY_URL}
+        text: "Expense request #{requestId} from {requester} is above the manager limit."
+
+- name: rejected-purchase-follow-up
+  when:
+    source: request-desk
+    event: { in: [REJECTED, RULE_AUTO_REJECTED] }
+    payload.type: PURCHASE
+  do:
+    - create_task:
+        title: "Tell {requester} how to go through procurement (request #{requestId})"
+        assignee: procurement
+
+- name: daily-report
+  when:
+    source: request-desk
+  do:
+    - report: { name: daily }

@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Lint + tests (${{ matrix.db }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        db: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: hookflow
+          POSTGRES_USER: hookflow
+          POSTGRES_PASSWORD: hookflow
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hookflow" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+      - name: pytest
+        run: |
+          if [ "${{ matrix.db }}" = "postgres" ]; then
+            export HOOKFLOW_TEST_DATABASE_URL=postgresql+psycopg://hookflow:hookflow@localhost:5432/hookflow
+          fi
+          pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: docker compose build
